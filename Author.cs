@@ -52,7 +52,7 @@ partial class Probe {
         }
         static bool AuthorSearch(string filter){
             string q=filter.Trim().ToLowerInvariant();
-            return new[]{"添加","添加小组件","新建","新建小组件","创建小组件","写代码","自定义小组件","代码","添加组件","code","add widget","xml"}.Contains(q);
+            return new[]{"添加","添加小组件","新建","新建小组件","创建小组件","写代码","自定义小组件","代码","添加组件","code","add widget","xml","diy","设计","图形化"}.Contains(q);
         }
         const string SystemExample=@"<widget name=""负载速览"" accent=""#78EDD2""
         background=""#16535B"">
@@ -85,6 +85,7 @@ partial class Probe {
         string original;
         static readonly Sample ExampleMetrics=new Sample{Cpu=37,Gpu=62,Ram=12.4,Vram=3.6,Temp=56,Power=87,Down=3.8,Up=1.4};
         void TickRecipes(){
+            if(designer!=null)designer.Tick();
             if(authorLayer!=null&&draft!=null&&draft.Source.Contains("{seconds}"))RefreshPreview(false);
             if(panel.IsVisible||editor.IsVisible)foreach(var t in liveTiles.Where(t=>Custom(t.Id)&&t.Host.IsVisible))DrawRecipe(t);
         }
@@ -92,7 +93,7 @@ partial class Probe {
             if(draft==null)return;
             double w=authorSize==0?112:236,h=authorSize==2?236:112;
             var tile=Size(Box(null,"#152532",19,0,"#40FFFFFF"),w,h);
-            PaintRecipe(tile,draft,ExampleMetrics);
+            if(draft.Board==null)PaintRecipe(tile,draft,ExampleMetrics);else (new Studio(104)).PaintRecipe(tile,draft,ExampleMetrics);
             preview.Children.Clear();
             var view=Fit(tile,authorSize==0?181:262,authorSize==0?181:authorSize==1?125:262);
             Shadow(view,23);preview.Children.Add(view);
@@ -124,22 +125,25 @@ partial class Probe {
             saveButton.IsEnabled=draft!=null;saveButton.Opacity=draft==null?.38:1;
         }
         void AuthorKey(KeyEventArgs e){
+            if(designer!=null&&designer.KeyDown(e)){e.Handled=true;return;}
             if(e.Key==Key.Escape){CancelAuthor();e.Handled=true;}
             if(e.Key==Key.S&&Keyboard.Modifiers==ModifierKeys.Control){CommitAuthor();e.Handled=true;}
         }
         void CancelAuthor(){
+            if(designer!=null){designer.Cancel();return;}
             if(code.Text!=original&&!discard){
                 discard=true;feedback.Text="尚未保存，再次取消或按 Esc 放弃修改";feedback.Foreground=B("#FFCB84");return;
             }
             EndAuthor();
         }
         void EndAuthor(){
-            desk.Children.Remove(authorLayer);authorLayer=authorBox=saveButton=null;
+            designer=null;desk.Children.Remove(authorLayer);authorLayer=authorBox=saveButton=null;
             code=null;preview=null;formats=null;draft=null;feedback=previewName=null;
             toolbar.IsEnabled=tray.IsEnabled=board.IsEnabled=rim.IsEnabled=true;
             editor.Focus();
         }
         void CommitAuthor(){
+            if(designer!=null&&!designer.Prepare())return;
             if(draft==null)return;
             try{SaveRecipe(authorId,draft);}
             catch(Exception ex){feedback.Text="保存失败 · "+ex.Message;feedback.Foreground=B("#FFA78D");return;}
@@ -159,7 +163,7 @@ partial class Probe {
             string oldFolder=widgetFolder;
             widgetFolder=Path.Combine(Home,"widget-check","test"+Guid.NewGuid().ToString("N"));
             int count=current.Items.Count;
-            OpenAuthor(0);editor.UpdateLayout();
+            OpenCode(0);editor.UpdateLayout();
             Require(draft!=null&&draft.Sensors&&preview.Children.Count==1,"initial code preview "+feedback.Text+" count "+preview.Children.Count);
             ExportTray(authorBox,"Widget-Code.png");
             foreach(var bad in new[]{"<widget>","<!DOCTYPE x><widget name='x'><text>xx</text></widget>",
@@ -186,11 +190,11 @@ partial class Probe {
             string path=Path.Combine(widgetFolder,"test.xml");layout.Save(path);
             var loaded=Layout.Load(path);
             Require(loaded.Selected.Items.Count==2&&loaded.Selected.Items.Distinct().Count()==2&&loaded.Selected.Items.All(i=>Kind(i)==id),"custom layout roundtrip");
-            File.Delete(path);File.Delete(RecipeFile(id));Directory.Delete(widgetFolder);widgetFolder=oldFolder;
+            File.Delete(path);CheckDesign(count);File.Delete(RecipeFile(id));Directory.Delete(widgetFolder);widgetFolder=oldFolder;
             recipes.Clear();librarySize=-1;BuildEditor();editor.UpdateLayout();
             Write(K.Beat,Now);Report("CHECK author search, resize, live edit, invalid XML, save, reload, cache, duplicate layout and isolation OK");
         }
-        void OpenAuthor(int id){
+        void OpenCode(int id){
             if(authorLayer!=null||dragging)return;
             authorId=id;
             original=id==0?SystemExample:recipes[id].Source;

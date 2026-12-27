@@ -46,8 +46,8 @@ partial class Probe {
             }catch(Exception){Report("Task list will refresh on interval");}
         }
         void PollChat(bool force){
-            if(testing||closing||querying||!model.All.Any(z=>z.Enabled&&z.Items.Any(k=>IsChat(Kind(k))))&&
-                !(editor.IsVisible&&liveTiles.Any(v=>IsChat(v.Id))))return;
+            if(testing||closing||querying||!model.All.Any(z=>z.Enabled&&z.Items.Any(k=>UsesChat(Kind(k))))&&
+                !(editor.IsVisible&&liveTiles.Any(v=>UsesChat(v.Id))))return;
             WatchTasks();
             var now=DateTime.UtcNow;
             bool full=force||now>=nextFull;

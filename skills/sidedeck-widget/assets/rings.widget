@@ -1,0 +1,6 @@
+<widget name="双环负载" canvas="0" background="#121C29">
+  <part type="ring" field="cpu" color="#71E6C0" x="70" y="70" w="860" h="860" weight="7"/>
+  <part type="ring" field="gpu" color="#77C5FF" x="170" y="170" w="660" h="660" weight="6"/>
+  <part type="text" text="CPU" field="cpu" color="#71E6C0" x="290" y="348" w="420" h="135" font="11"/>
+  <part type="text" text="GPU" field="gpu" color="#77C5FF" x="290" y="510" w="420" h="135" font="11"/>
+</widget>

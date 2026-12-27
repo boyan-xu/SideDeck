@@ -88,10 +88,10 @@ partial class Probe {
             SetProcessDPIAware();
             area=Screen.PrimaryScreen.WorkingArea;right=area.Right;mid=area.Top+area.Height/2;
             edge=new Point(right-10,mid); inside=new Point(right-108,mid);
-            if(args.Length==0 || (args.Length==1 && args[0]=="preview")) {
+            if(args.Length==0 || (args.Length==1 && (args[0]=="preview"||args[0]=="designer"))) {
                 using(var exclusive=new Mutex(false,"Local\\PMC_WidgetStudio_1")) {
                     try { if(!exclusive.WaitOne(0))return 0; } catch(AbandonedMutexException) {}
-                    try { return Preview(1); } finally {exclusive.ReleaseMutex();}
+                    try { return Preview(args.Length==1&&args[0]=="designer"?3:1); } finally {exclusive.ReleaseMutex();}
                 }
             }
             if(args.Length==1 && args[0]=="sensors")return CheckSensors();

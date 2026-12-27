@@ -54,9 +54,9 @@ partial class Probe {
             if(collecting||testing||closing)return;
             bool active=displayState!=0&&(editor.IsVisible||panel.IsVisible)&&liveTiles.Any(UsesHardware);
             if(!active&&hardware==null)return;
-            bool apps=liveTiles.Any(v=>v.Id==17||v.Id==46||v.Id>=33&&v.Id<=37);
-            bool frames=liveTiles.Any(v=>v.Id==16||v.Id==24||v.Id==54);
-            bool probe=measureLatency&&liveTiles.Any(v=>v.Id==15&&v.Detail);
+            bool apps=liveTiles.Any(v=>HasSource(v.Id,d=>d.Apps)||v.Id==17||v.Id==46||v.Id>=33&&v.Id<=37);
+            bool frames=liveTiles.Any(v=>HasSource(v.Id,d=>d.Frames)||v.Id==16||v.Id==24||v.Id==54);
+            bool probe=measureLatency&&liveTiles.Any(v=>v.Id==15&&v.Detail||HasSource(v.Id,d=>d.Key=="latency"));
             collecting=true;
             Task.Run(()=>{
                 if(!active){hardware.Dispose();hardware=null;return null;}

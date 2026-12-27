@@ -103,7 +103,8 @@ partial class Probe {
             IEnumerable<int> order=Order;
             if(!compact&&!wide)order=new[]{43,51,6,32,47,54,18,44,46,52,45,53}.Union(Order);
             if(!compact&&AuthorSearch(filter)){
-                var entry=Button(Row(T("</>",23,"#83EADA",true),M(Col(T("添加小组件",15,White,true),T("编写代码，实时预览",12,"#B7C4D6")),18)),()=>OpenAuthor(0),295,76,"#433DAEA7",18);
+                bool xml=IsCodeSearch(filter);
+                var entry=Button(Row(T(xml?"</>":"＋",23,"#83EADA",true),M(Col(T("添加小组件",15,White,true),T(xml?"编辑 XML，实时预览":"拖放图形，绑定数据",12,"#B7C4D6")),18)),()=>SearchAuthor(filter),295,76,"#433DAEA7",18);
                 entry.BorderBrush=B("#6091ECD9");entry.BorderThickness=new Thickness(1);
                 Hover(entry);At(grid,entry,6,8);grid.Height=100;return;
             }
@@ -139,9 +140,9 @@ partial class Probe {
                     else pick.Opacity=.72;
                 }else{
                     if(Custom(id)){
-                        pick.ToolTip+=" · 右键编辑代码";
+                        pick.ToolTip+=" · 右键编辑组件";
                         pick.MouseRightButtonUp+=(o,e)=>{e.Handled=true;OpenAuthor(id);};
-                        var pencil=Button(Icon(0xe70f,10),()=>OpenAuthor(id),21,21,"#FF305661",11,"编辑代码");
+                        var pencil=Button(Icon(0xe70f,10),()=>OpenAuthor(id),21,21,"#FF305661",11,"编辑组件");
                         pencil.MouseLeftButtonDown+=(o,e)=>e.Handled=true;
                         At(stamp,pencil,-4,-5);
                     }

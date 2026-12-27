@@ -16,15 +16,28 @@ Use a writable folder on Windows x64 with .NET Framework 4.8 and Windows PowerSh
 
 The binary keeps the prototype name. The controller and the WPF window run as separate processes. Use **编辑小组件** to set up an edge. Drag a card to the outlined edge region, then choose **完成**. The layout can grow with content. Cards support 1 × 1, 2 × 1 and 2 × 2.
 
-## Make a widget
+## DIY 小组件设计器
 
-在 **编辑小组件** 中搜索 **添加小组件**，按 Enter 或点结果。也可以点击 **写代码**。拖动组件库边缘的灰色横条调高窗口，双击横条放大或还原。
+进入 **编辑小组件 → ＋ DIY 设计**，也可以搜索 **添加小组件**。程序未运行时，执行 `./PmcGroup1.exe designer` 可以直接打开画布。默认启动方式仍会打开原面板。
 
-![SideDeck widget authoring](docs/editor.png)
+![CPU and GPU rings on the SideDeck canvas, using sample values](docs/designer.png)
 
-Choose a starter template. Edit the XML on the left and check the preview on the right. Hardware values in previews are examples. Save with Ctrl + S. Find the card under **我的组件**. Click or drag it into an edge region to use it. Use its pencil to edit all instances together. Removing one placed card leaves the library entry intact.
+### 从零制作 CPU 卡片
 
-See [the widget format, import commands and Codex skill](skills/sidedeck-widget/SKILL.md) and [a sample widget](skills/sidedeck-widget/assets/pulse.widget). To install the skill, copy the sidedeck-widget folder into your Codex skills directory. Invoke it with `$sidedeck-widget`. The XML format only accepts predefined fields and drawing elements.
+1. 选 **1 × 1**，在左侧点 **CPU 占用**。点击下方 **圆环**，再点 **文字**。两个图层都出现在画布中间。
+2. 把左侧 **CPU 占用** 拖到文字后的 **＋ 数据** 框。点文字框的边角拖动缩放。点图层名称能选中被遮挡的内容。
+3. 选中圆环，拖动滑杆改变弧度、起点、粗细。用右侧 **＋** 多选，点 **组合** 一起移动和缩放。点眼睛隐藏编辑标记，再点一次返回。
+4. 点 **保存到组件库**。打开 **我的组件**，把卡片拖到边缘区域，再点 **完成**。保存本身不改变布局。点卡片的铅笔可以重编，同一组件的所有实例一起更新。
+
+点画布空白处或右侧 **画布** 可选背景色、双环、额度或趋势预设。预设会替换当前草稿，可撤销。快捷键支持 Ctrl+Z、Ctrl+Y、Ctrl+S、Delete 和 Esc。旧版模板通过 **代码** 或搜索 **写代码** 打开，原文件仍可用。
+
+![Wide quota widget example](docs/quota.png)
+
+The canvas supports 1 × 1, 2 × 1 and 2 × 2 designs. Select a source to see compatible templates. Drop data into an empty area to create a value, or onto a compatible layer to bind it. The editor and gallery use sample hardware and account readings. Placed cards use shared collectors. Missing or expired readings show a dash. Network latency requires the existing manual gateway measurement switch in the network detail view. Quotas reflect the windows reported by the local ChatGPT / Codex client. They do not represent separate allowances for each app.
+
+See [the visual widget format, original XML format and import commands](skills/sidedeck-widget/SKILL.md), [dual rings](skills/sidedeck-widget/assets/rings.widget) and [the original template](skills/sidedeck-widget/assets/pulse.widget). To install the skill, copy the sidedeck-widget folder into your Codex skills directory and invoke it with `$sidedeck-widget`.
+
+The chart choices draw on [Grafana bar gauges](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/bar-gauge/) and [Highcharts angular gauges](https://www.highcharts.com/docs/chart-and-series-types/angular-gauges). SideDeck draws its own shapes with WPF.
 
 ## Checks
 
@@ -36,7 +49,7 @@ $p.ExitCode
 Get-Content .\studio-run.log -Tail 14
 ```
 
-A successful test exits with 0 and logs CHECK PASS. It exercises the gallery, widget validation, saving and reloading, edge motion, placement and layout persistence. The optional sensors and chat-check modes query the actual machine.
+A successful test exits with 0 and logs CHECK PASS. It checks gallery rendering, data compatibility, layer transforms, grouping, undo, saving and reloading, edge motion, placement and layout persistence. The designer test writes synthetic DIY-*.png previews beside the executable. The optional sensors and chat-check modes query the actual machine.
 
 ## Data and limitations
 

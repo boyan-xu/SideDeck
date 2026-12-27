@@ -20,12 +20,13 @@ partial class Probe {
             public string Source,Name,Accent,Background;
             public XElement Root;
             public bool Sensors;
+            public Design Board;
             public static readonly string[] Fields={"time","seconds","date","cpu","gpu","ram","vram","temp","power","down","up"};
             public static readonly Regex Token=new Regex(@"\{([a-z]+)\}");
-            static void Check(bool ok,XObject x,string error){
+            public static void Check(bool ok,XObject x,string error){
                 if(!ok)throw new FormatException("第 "+((IXmlLineInfo)x).LineNumber+" 行 · "+error);
             }
-            static void Attributes(XElement e,params string[] allowed){
+            public static void Attributes(XElement e,params string[] allowed){
                 foreach(var a in e.Attributes()){
                     Check(allowed.Contains(a.Name.ToString()),a,"不支持属性 "+a.Name);
                     if(a.Name=="color"||a.Name=="accent"||a.Name=="background")
@@ -39,10 +40,11 @@ partial class Probe {
                 using(var reader=XmlReader.Create(new StringReader(code),settings))
                     root=XDocument.Load(reader,LoadOptions.SetLineInfo).Root;
                 Check(root.Name=="widget",root,"最外层应为 widget");
-                Attributes(root,"name","accent","background");
+                Attributes(root,"name","accent","background","canvas");
                 var r=new Recipe{Root=root,Source=code,Name=((string)root.Attribute("name")??"").Trim(),
                     Accent=(string)root.Attribute("accent")??"#70E8CE",Background=(string)root.Attribute("background")??"#163E42"};
                 Check(r.Name.Length>0&&r.Name.Length<=24,root,"名称需要 1–24 个字符");
+                if(root.Attribute("canvas")!=null){r.Board=Design.Load(r);return r;}
                 Check(root.Nodes().All(n=>n is XElement)&&root.Elements().Count()>=1&&root.Elements().Count()<=8,root,"请放入 1–8 行组件元素");
                 foreach(var e in root.Elements()){
                     Check(!e.HasElements,e,"组件行不能嵌套");
@@ -140,8 +142,13 @@ partial class Probe {
                 default:return Speed(s.Up);
             }
         }
-        static void PaintRecipe(Border box,Recipe r,Sample sample){
+        void PaintRecipe(Border box,Recipe r,Sample sample){
             if(r==null){box.Child=M(T("缺少组件",12,Muted),12);return;}
+            if(r.Board!=null){
+                box.Background=B(r.Board.Paper);box.BorderBrush=B("#22FFFFFF");
+                box.Child=new Art{Model=r.Board,Source=this,IsHitTestVisible=false};
+                return;
+            }
             var now=DateTime.Now;
             box.Background=Polish(56,r.Background,"#F0181D26","#F2101218");
             box.BorderBrush=Polish(60,"#85"+r.Accent.Substring(1),"#16FFFFFF","#34FFFFFF");

@@ -178,7 +178,7 @@ partial class Probe {
                 var find=Box(Row(M(Icon(0xe721,14,Muted),11,0,7),field),"#58000000",15,0,"#42FFFFFF");
                 var previews=Size(new Canvas(),813,double.NaN);
                 trayScroll=Size(Scroll(previews),815,TrayHeight());
-                search.KeyDown+=(o,e)=>{if(e.Key==Key.Enter&&AuthorSearch(search.Text)){e.Handled=true;OpenAuthor(0);}};
+                search.KeyDown+=(o,e)=>{if(e.Key==Key.Enter&&AuthorSearch(search.Text)){e.Handled=true;SearchAuthor(search.Text);}};
                 Action refresh=()=>{FillGallery(previews,query,false);trayScroll.ScrollToTop();};
                 refresh();search.TextChanged+=(o,e)=>{query=search.Text;placeholder.Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;refresh();};
                 var entries=Col();
@@ -197,7 +197,7 @@ partial class Probe {
                 var sizes=SizeTabs(false);
                 trayCategories=Size(Scroll(entries),167,TrayHeight()+1);
                 var side=Col(find,M(trayCategories,0,10));
-                var create=Button(T("〈/ 〉 写代码",12,"#9AF4DC",true),()=>OpenAuthor(0),105,28,"#3539B5A5",14,"添加小组件");
+                var create=Button(T("＋  DIY 设计",12,"#9AF4DC",true),()=>OpenAuthor(0),105,28,"#3539B5A5",14,"添加小组件");
                 var expand=Button(Icon(TrayHeight()>270?0xe73f:0xe740,13),()=>{trayExtent=TrayHeight()>270?269:MaxTray();DrawTray();},34,28,"#2BFFFFFF",14,"放大 / 还原组件库");
                 var main=Col(Ends(M(T("样式预览   ·   示例数据",13,"#CCD0D2",true),7),Row(create,M(sizes,12),M(expand,12))),M(trayScroll,0,6));
                 side.VerticalAlignment=VerticalAlignment.Top;
@@ -271,7 +271,7 @@ partial class Probe {
         Point origin;
         Zone changing,old,prior;
         int partId,widgetId,librarySize=-1;
-        int LibrarySize(int kind){return librarySize<0?DefaultSize(kind):librarySize;}
+        int LibrarySize(int kind){return librarySize<0?PreferredSize(kind):librarySize;}
         bool fromTray,moved;
         Cell target;
         Border ghost;

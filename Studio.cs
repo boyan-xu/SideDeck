@@ -156,7 +156,8 @@ partial class Probe {
             saver.Interval=TimeSpan.FromMilliseconds(250);
             saver.Tick+=(o,e)=>Save();
             SetupDesk();
-            if(testing||!current.Enabled)OpenEditor();else ShowPanel();
+            if(Read(K.StudioMode)==3){OpenEditor();OpenAuthor(0);}
+            else if(testing||!current.Enabled)OpenEditor();else ShowPanel();
             HwndSource.FromHwnd(new WindowInteropHelper(panel).EnsureHandle()).AddHook(WheelMessage);
             Write(K.P,new WindowInteropHelper(panel).Handle.ToInt64());
             pulse.Interval=TimeSpan.FromMilliseconds(16);
@@ -265,7 +266,7 @@ partial class Probe {
         void Add(int key,int requested=-1){
             int kind=Kind(key),id=kind>=6?FreeId(current,kind):kind;
             if(current.Items.Contains(id))return;
-            int size=requested<0?DefaultSize(kind):requested;
+            int size=requested<0?PreferredSize(kind):requested;
             var map=Local(current);
             int w=SpanX(current,map),h=SpanY(current,map);
             var wanted=new Cell(0,0,size);

@@ -16,7 +16,7 @@ partial class Probe {
         // Only an outstanding server request on the very same transport can be
         // answered. Local activity records are for display, never response IDs.
         public sealed class Review:IDisposable {
-            public Request Form;
+            public Request Form,Expected;
             public object Id;
             public string Thread;
             public string State="正在核对原会话…";
@@ -39,6 +39,9 @@ partial class Probe {
                 bool input=method==Methods[1];
                 var request=Request.From(p,input);
                 if(request==null||request.TurnId==""||request.ItemId=="")return false;
+                if(Expected!=null&&(Expected.IsInput!=input||Expected.TurnId!=""&&Expected.TurnId!=request.TurnId||
+                    Expected.ItemId!=""&&Expected.ItemId!=request.ItemId||
+                    input&&!Expected.SameQuestions(request)||!input&&Expected.Subject!=request.Subject))return false;
                 if(!input){
                     if(string.IsNullOrWhiteSpace(request.Subject)||Get(p,"additionalPermissions")!=null||
                         Get(p,"networkApprovalContext")!=null||Get(p,"grantRoot")!=null)return false;
@@ -63,11 +66,20 @@ partial class Probe {
                 }else result=new{decision=accept?"accept":"decline"};
                 return new JavaScriptSerializer().Serialize(new{id=Id,result=result});
             }
+            static string WireText(string json){
+                var sb=new StringBuilder();
+                foreach(char c in json)if(c>127)sb.Append("\\u").Append(((int)c).ToString("x4"));else sb.Append(c);
+                return sb.ToString();
+            }
             public void Submit(Request shown,bool accept,string[] values){
                 string payload=Response(shown,accept,values);
-                if(payload==null||client==null)return;
+                if(payload==null||client==null){State="无法提交，原请求不可用";Changed();return;}
                 Submitted=true;
-                try{client.StandardInput.WriteLine(payload);State="已提交，等待原会话确认";}
+                try{
+                    // StandardInput on .NET Framework can use a local ANSI code page.
+                    client.StandardInput.WriteLine(WireText(payload));client.StandardInput.Flush();
+                    State="已写入回复通道，等待原会话处理";
+                }
                 catch(Exception){State="连接中断，结果未知，请在原应用核对";Closed=true;}
                 Changed();
             }
@@ -85,7 +97,7 @@ partial class Probe {
                     var proc=client;proc.ErrorDataReceived+=(o,e)=>{};proc.BeginErrorReadLine();
                     var json=new JavaScriptSerializer{MaxJsonLength=8388608};
                     var found=await Task.Run(()=>{
-                        if(Ask(proc,json,1,"initialize",new{clientInfo=new{name="pmc_review",title="PMC",version="1.0"}})==null)return false;
+                        if(Ask(proc,json,1,"initialize",new{capabilities=new{experimentalApi=true},clientInfo=new{name="pmc_review",title="PMC",version="1.0"}})==null)return false;
                         proc.StandardInput.WriteLine("{\"method\":\"initialized\",\"params\":{}}");
                         var loaded=Get(Ask(proc,json,2,"thread/loaded/list",new{limit=100}),"data") as System.Collections.IEnumerable;
                         return loaded!=null&&loaded.Cast<object>().Contains(Thread);
@@ -97,7 +109,9 @@ partial class Probe {
                     proc.StandardInput.WriteLine(json.Serialize(new{method="thread/resume",id=3,@params=new{threadId=Thread,excludeTurns=true}}));
                     State="已连接，等待可回复的原请求";Changed();
                     while(!Closed){
-                        var line=await proc.StandardOutput.ReadLineAsync();
+                        var next=proc.StandardOutput.ReadLineAsync();
+                        if((Form==null||Submitted)&&await Task.WhenAny(next,Task.Delay(9000))!=next)throw new TimeoutException();
+                        var line=await next;
                         if(Closed)return;
                         if(line==null)throw new IOException();
                         var msg=json.Deserialize<D>(line);
@@ -105,7 +119,7 @@ partial class Probe {
                         if(AcceptMessage(msg))Changed();
                     }
                 }catch(Exception){
-                    if(!Closed){Closed=true;Form=null;State="无法连接当前请求，请在原应用处理";Changed();}
+                    if(!Closed){Closed=true;Form=null;State=Submitted?"通道已断开，提交结果未知，请在原会话核对":"未收到可回复的原请求，尚未发送";Changed();}
                 }finally{Dispose();}
             }
             public void Dispose(){
@@ -128,6 +142,10 @@ partial class Probe {
                 r=new Review{Thread="a"};Require(!r.AcceptMessage(q),"other thread");
                 r.Thread="b";Require(r.AcceptMessage(q)&&r.Response(r.Form,false,new[]{"其他"})==null&&
                     r.Response(r.Form,false,new[]{"全部"}).Contains("\"answers\":[\"全部\"]"),"structured answer");
+                var chinese=json.Serialize(new{answer="这是中文，继续。"});
+                Require(WireText(chinese).All(c=>c<128)&&Get(json.Deserialize<D>(WireText(chinese)),"answer") as string=="这是中文，继续。","UTF-8 reply transport");
+                var wrong=new Request();wrong.Questions.Add(new Question{Text="另外的问题",Options=new string[0]});
+                Require(!new Review{Thread="b",Expected=wrong}.AcceptMessage(q),"different question");
                 r.Submitted=true;Require(r.Response(r.Form,true,new[]{"全部"})==null,"double submit");
             }
         }
@@ -147,7 +165,7 @@ partial class Probe {
             return button;
         }
         FrameworkElement RequestBody(ChatSource.Request form,ChatSource.Review channel){
-            var body=Col();var values=new List<Func<string>>();
+            var body=Col();
             bool enabled=channel!=null&&channel.Form==form&&!channel.Closed&&!channel.Submitted;
             if(!form.IsInput){
                 if(form.Reason!="")body.Children.Add(M(Paragraph(form.Reason,13,White),0,4));
@@ -156,40 +174,11 @@ partial class Probe {
                     body.Children.Add(M(Box(cmd,"#68000000",10,10),0,8));
                 }
                 if(form.Folder!="")body.Children.Add(M(Paragraph(form.Folder,12,Muted),0,6));
-            }else foreach(var q in form.Questions){
-                body.Children.Add(M(Paragraph(q.Text,14,White),0,7,0,4));
-                string group=Guid.NewGuid().ToString();
-                var choices=new List<RadioButton>();
-                TextBox custom=null;
-                for(int i=0;i<q.Options.Length;i++){
-                    var text=Paragraph(q.Options[i],13,"#DEEAFA");
-                    var row=Col(text);
-                    if(q.Notes[i]!="")row.Children.Add(Paragraph(q.Notes[i],11,Muted));
-                    if(enabled){
-                        var radio=new RadioButton{GroupName=group,Tag=q.Options[i],Content=row,VerticalContentAlignment=VerticalAlignment.Center};
-                        choices.Add(radio);
-                        radio.Checked+=(o,e)=>{if(custom!=null)custom.Clear();};
-                        body.Children.Add(M(Box(radio,"#21FFFFFF",10,9),0,5));
-                    }else body.Children.Add(M(Box(row,"#15FFFFFF",10,9),0,4));
-                }
-                if(q.Free&&enabled){
-                    custom=new TextBox{Foreground=Brushes.White,Background=B("#252B34"),BorderBrush=B("#526273"),
-                        FontSize=14,Padding=new Thickness(8),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,
-                        MaxHeight=100,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-                    custom.TextChanged+=(o,e)=>{if(custom.Text.Length!=0)foreach(var a in choices)a.IsChecked=false;};
-                    body.Children.Add(M(custom,0,7));
-                }
-                values.Add(()=>choices.Where(a=>a.IsChecked==true).Select(a=>(string)a.Tag).FirstOrDefault()??(custom==null?"":custom.Text));
             }
             if(enabled){
-                var error=T("",11,"#FFAA80");
-                var submit=Decision(T(form.IsInput?"提交回答":"仅批准这一次",13,White,true),()=>{
-                    var replies=values.Select(f=>f()).ToArray();
-                    if(replies.Any(string.IsNullOrWhiteSpace)){error.Text="请完成所有问题";return;}
-                    channel.Submit(form,true,replies);
-                },138,32,"#116DDD",16);
-                var footer=form.IsInput?(FrameworkElement)submit:Ends(Decision(T("拒绝",13),()=>channel.Submit(form,false,null),92,32,"#744143",16),submit);
-                body.Children.Add(M(footer,0,12));body.Children.Add(error);
+                var yes=Decision(T("仅批准这一次",13,White,true),()=>channel.Submit(form,true,null),138,32,"#116DDD",16);
+                var no=Decision(T("拒绝",13),()=>channel.Submit(form,false,null),92,32,"#744143",16);
+                body.Children.Add(M(Ends(no,yes),0,12));
             }
             return body;
         }

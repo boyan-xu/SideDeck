@@ -17,6 +17,10 @@ partial class Probe {
             public string Subject="",Reason="",Folder="",ThreadId="",TurnId="",ItemId="";
             public List<Question> Questions=new List<Question>();
             public bool IsInput {get{return Questions.Count!=0;}}
+            public bool SameQuestions(Request other){
+                return other!=null&&Questions.Count==other.Questions.Count&&Questions.Zip(other.Questions,
+                    (a,b)=>a.Text==b.Text&&a.Options.SequenceEqual(b.Options)&&a.Free==b.Free).All(equal=>equal);
+            }
             public static Request From(D data,bool input){
                 if(data==null)return null;
                 var r=new Request{ThreadId=Get(data,"threadId") as string??"",TurnId=Get(data,"turnId") as string??"",

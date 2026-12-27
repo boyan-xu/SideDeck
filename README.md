@@ -39,6 +39,18 @@ See [the visual widget format, original XML format and import commands](skills/s
 
 The chart choices draw on [Grafana bar gauges](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/bar-gauge/) and [Highcharts angular gauges](https://www.highcharts.com/docs/chart-and-series-types/angular-gauges). SideDeck draws its own shapes with WPF.
 
+## Codex 待处理浮窗
+
+![Offline reply draft with an explicitly selected option](docs/reply.png)
+
+有待处理问题时，点选项会出现绿色勾选。支持自由回答的问题提供 **键盘** 和 **语音**。点语音后才会调用 Windows 本地听写，再点停止结束。识别出的文字可以修改。选择其他答案会替换已有草稿。切换问题、隐藏浮窗或达到 60 秒会停止听写。浮窗内的草稿只保存在内存中。
+
+- 看到 **发送回答** 表示原会话已共享可回复的请求。核对内容后再发送，通道写入和原会话处理是两个状态。
+- 看到 **复制回答并打开 Codex** 表示没有直发。点击会把回答写到系统剪贴板并打开 Codex。请找到相同的原问题，粘贴或选中对应选项后确认发送。剪贴板内容可能保留在系统历史中。
+- 选项、语音和键盘均不自动发送。授权请求仍使用独立的确认流程。遇到敏感输入、过期或无法核实的请求，请在原应用处理。
+
+The optional `speech-test` mode sends a synthetic sentence through the installed System.Speech dictation engine in memory. It does not activate the microphone. Availability depends on installed recognition languages and the selected audio device. The live transport checks thread and request identity. A resolved event may indicate either a response or cancellation. See [Codex App Server](https://developers.openai.com/codex/app-server/).
+
 ## Checks
 
 After building, run the following in PowerShell. The UI test opens temporary windows and uses a separate layout.

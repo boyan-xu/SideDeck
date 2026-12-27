@@ -83,18 +83,27 @@ partial class Probe {
             question.Input.Questions.Add(new ChatSource.Question{Text="选择要预览的布局",Options=new[]{"紧凑","标准"},Notes=new[]{"",""},Free=true});
             review=new ChatSource.Review{Form=question.Input,State="模拟测试 · 不发送"};
             ShowRequests();notice.UpdateLayout();ExportView(notice,"Widget-Question.png");
+            var draft=drafts[DraftKey(question)];
+            Require(!draft.Complete&&draft.ForClipboard()==null,"no implicit answer");
+            draft.Answers[0]="标准";review=null;ShowRequests();notice.UpdateLayout();
+            Require(drafts[DraftKey(question)].ForClipboard()=="标准","offline draft retained");
+            ExportView(notice,"Widget-Reply.png");
+            Require(AppendVoice("我的回答"," 你好 ")=="我的回答 你好","dictation draft");
             notice.Hide();UpdateNotice();Require(!notice.IsVisible,"deduplication");
             chat=original;UpdateNotice();z.Enabled=enabled;
-            Require(noticeKey==""&&!notice.IsVisible,"request resolved");
+            Require(drafts.Count==0&&noticeKey==""&&!notice.IsVisible,"request resolved");
             Require(MB(1024)=="1074 MB"&&Score(new AppUsage{Cpu=16,Gpu=11},37)==27,"MB and load score");
+            Report("CHECK reply draft, no implicit send, offline option retention, voice append, expiry OK");
             Report("CHECK approval and input auto notice, dedup, clear, activation targets and memory units OK");
         }
         Window notice;
         string noticeKey="";
         void UpdateNotice(){
             var pending=chat.Tasks.Where(t=>t.Waiting).OrderByDescending(t=>t.InputAt>t.ApprovalAt?t.InputAt:t.ApprovalAt).ToArray();
+            var keep=pending.Where(t=>t.InputAt!=default(DateTime)).Select(DraftKey).ToList();
+            foreach(var k in drafts.Keys.Where(k=>!keep.Contains(k)).ToArray())drafts.Remove(k);
             if(pending.Length==0||!model.All.Any(z=>z.Enabled&&z.Items.Any(i=>IsChat(Kind(i))))){
-                if(notice!=null)notice.Hide();if(review!=null){review.Dispose();review=null;}noticeKey="";return;
+                EndVoice();if(notice!=null)notice.Hide();if(review!=null){review.Dispose();review=null;}noticeKey="";return;
             }
             string key=string.Join("|",pending.Select(t=>t.FileName+"-"+t.ApprovalAt.Ticks+"-"+t.InputAt.Ticks));
             if(key==noticeKey)return;
@@ -107,10 +116,11 @@ partial class Probe {
             var pending=chat.Tasks.Where(t=>t.Waiting).OrderByDescending(t=>t.InputAt>t.ApprovalAt?t.InputAt:t.ApprovalAt).ToArray();
             if(pending.Length==0)return;
             var list=pending.SelectMany(t=>new[]{true,false}.Where(a=>a?Matches(t,25):Matches(t,26)).Select(a=>new{Job=t,Approval=a})).ToArray();
-            var selected=list[noticePage%list.Length];
+            EndVoice();var selected=list[noticePage%list.Length];
             var job=selected.Job;
             if(notice==null){
                 notice=Glass("Codex · 待处理",true);notice.Width=338;notice.Height=115;
+                notice.IsVisibleChanged+=(o,e)=>{if(!notice.IsVisible)EndVoice();};
                 notice.Closing+=(o,e)=>{if(!closing){e.Cancel=true;notice.Hide();}};
             }
             var close=Circle(0xe711,()=>notice.Hide(),"隐藏提醒",23);
@@ -126,19 +136,19 @@ partial class Probe {
             var form=approval?job.Approval:job.Input;
             if(review!=null&&review.Form!=null){form=review.Form;approval=!form.IsInput;}
             main.Children.Add(M(T(approval?"请求批准":"需要输入",15,approval?Amber:Cyan,true),0,10));
-            if(form!=null)main.Children.Add(RequestBody(form,review));
+            if(form!=null)main.Children.Add(form.IsInput?ReplyBody(form,review,DraftKey(job)):RequestBody(form,review));
             else main.Children.Add(M(Paragraph("原会话未提供完整内容。",13,Muted),0,9));
             var footer=Row();
-            if(review==null&&ChatSource.Review.Available){
+            if(review==null&&form!=null&&ChatSource.Review.Available){
                 footer.Children.Add(M(Button(T("连接原会话",12),()=>{
                     if(testing)return;
-                    review=new ChatSource.Review();
+                    review=new ChatSource.Review{Expected=form};
                     var active=review;
                     active.Changed=()=>{if(!closing&&review==active&&notice.IsVisible)ShowRequests();};
                     ShowRequests();active.Connect(job.FileName);
                 },103,28,"#23577A",14,"仅连接已加载的会话，以接收原始请求"),0,0,9));
             }
-            if(review!=null||!ChatSource.Review.Available)
+            if(review!=null||approval&&!ChatSource.Review.Available)
                 main.Children.Add(M(Paragraph(review==null?"只读预览 · 当前会话未共享回复通道":review.State,11,Muted),0,10));
             footer.Children.Add(Button(T("打开 Codex",12),()=>{notice.Hide();LaunchChat();},109,28,"#32FFFFFF",14));
             main.Children.Add(M(footer,0,10));

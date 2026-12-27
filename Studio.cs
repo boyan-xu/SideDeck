@@ -187,6 +187,7 @@ partial class Probe {
             if(closing)return;
             closing=true;
             if(powerToken!=IntPtr.Zero)UnregisterPowerSettingNotification(powerToken);
+            EndVoice();drafts.Clear();
             if(review!=null)review.Dispose();
             if(sessions!=null)sessions.Dispose();
             if(!collecting&&hardware!=null){var h=hardware;System.Threading.Tasks.Task.Run(()=>h.Dispose());}

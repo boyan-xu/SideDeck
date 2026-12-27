@@ -94,6 +94,7 @@ partial class Probe {
                     try { return Preview(args.Length==1&&args[0]=="designer"?3:1); } finally {exclusive.ReleaseMutex();}
                 }
             }
+            if(args.Length==1 && args[0]=="speech-test")return Studio.TestSpeech();
             if(args.Length==1 && args[0]=="sensors")return CheckSensors();
             if(args.Length==1 && args[0]=="chat-check")return ChatSource.Verify();
             if(args.Length==1 && args[0]=="studio-test")return Preview(2);

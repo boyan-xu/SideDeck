@@ -1,0 +1,6 @@
+<widget name="双项负载" accent="#78EDD2" background="#16535B">
+  <text>CPU  ·  GPU</text>
+  <value size="24">{cpu}</value>
+  <bar value="cpu"/>
+  <text color="#D1E1F9">GPU  {gpu}</text>
+</widget>

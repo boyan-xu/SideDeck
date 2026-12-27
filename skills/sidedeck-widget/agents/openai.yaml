@@ -1,0 +1,4 @@
+interface:
+  display_name: "SideDeck Widget"
+  short_description: "Design and validate live SideDeck widgets"
+  default_prompt: "Use $sidedeck-widget to add a compact SideDeck widget."

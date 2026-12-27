@@ -1,0 +1,12 @@
+/*
+!/*.cs
+!/build.ps1
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/skills/
+!/docs/
+*.log
+*.exe
+*.tmp
+__pycache__/

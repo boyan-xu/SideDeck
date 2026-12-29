@@ -46,6 +46,37 @@ partial class Probe {
             editor.PreviewMouseLeftButtonUp+=ReleaseOnDesk;
             editor.LostMouseCapture+=(o,e)=>{if(dragging && !editor.IsMouseCaptured)CancelDrag();};
         }
+        TextBox gallerySearch;
+        Action undoLayout;
+        void RememberLayout(params Zone[] zones){
+            var saved=zones.Distinct().Select(z=>new {Zone=z,Items=z.Items.ToList(),
+                Cells=z.Cells.ToDictionary(k=>k.Key,k=>new Cell(k.Value.X,k.Value.Y,k.Value.Size)),z.Across,z.Down}).ToList();
+            undoLayout=()=>{
+                if(saved.Any(a=>!model.All.Contains(a.Zone))){Status("区域已删除，无法撤销");return;}
+                foreach(var a in saved){
+                    a.Zone.Items=a.Items;a.Zone.Cells=a.Cells;a.Zone.Across=a.Across;a.Zone.Down=a.Down;
+                }
+                model.Selected=saved[0].Zone;UpdateCapacity();Changed();Status("已撤销布局操作");
+            };
+        }
+        void RestoreLayout(){
+            var restore=undoLayout;undoLayout=null;if(restore!=null)restore();
+        }
+        void DeskKey(KeyEventArgs e){
+            if(authorLayer!=null){AuthorKey(e);return;}
+            if(e.Key==Key.Escape){
+                e.Handled=true;
+                if(!dragging&&!adding&&gallerySearch!=null&&gallerySearch.IsKeyboardFocused&&query!=""){gallerySearch.Clear();return;}
+                CloseEditor();return;
+            }
+            if(dragging||Keyboard.Modifiers!=ModifierKeys.Control)return;
+            if(e.Key==Key.F){
+                if(folded){folded=false;DrawTray();}
+                gallerySearch.Focus();gallerySearch.SelectAll();e.Handled=true;
+            }else if(e.Key==Key.Z&&!(Keyboard.FocusedElement is TextBox)&&undoLayout!=null){
+                e.Handled=true;RestoreLayout();
+            }
+        }
         void CloseEditor(){
             if(authorLayer!=null){CancelAuthor();return;}
             if(dragging||adding){CancelDrag();return;}
@@ -53,7 +84,7 @@ partial class Probe {
             CommitSize();
             if(!model.All.Any(q=>q.Enabled)){Status("请先启用一个区域，或退出软件");return;}
             if(saver.IsEnabled)Save();
-            editor.Hide();DropTrigger();blocked=true;
+            undoLayout=null;editor.Hide();DropTrigger();blocked=true;
             if(current.Enabled)ShowPanel();else HidePanel();
         }
         static Border GlassBar(FrameworkElement item,double padding=8,double radius=24){
@@ -139,6 +170,11 @@ partial class Probe {
                 holder.MouseLeftButtonDown+=(o,e)=>{e.Handled=true;BeginCard(key,false,e.GetPosition(desk));};
                 var item=Size(new Canvas(),card.Width,card.Height);
                 At(item,holder,0,0);
+                if(Custom(Kind(id))&&recipes.ContainsKey(Kind(id))){
+                    int definition=Kind(id);
+                    var edit=Button(Icon(0xe70f,12),()=>OpenAuthor(definition),25,25,"#FF275E66",13,"编辑设计 · 同步所有实例");
+                    At(item,edit,card.Width-20,-5);
+                }
                 var remove=Button(Icon(0xe738,12,"#232426"),()=>Remove(key),23,23,"#E5D2D2D3",12,"移除"+Label(Kind(id)));
                 remove.MouseLeftButtonDown+=(o,e)=>e.Handled=true;
                 At(item,remove,-6,-5);
@@ -159,19 +195,19 @@ partial class Probe {
             var plan=Flow(baseline,id,wanted,w,h);
             if(plan==null&&current.Across==0)plan=Flow(baseline,id,wanted,Math.Min(w+1,cols),Math.Min(h+1,rows));
             if(plan==null){Status("空间不足，请切换更大的网格");return;}
-            current.Cells=plan;Changed();
+            RememberLayout(current);current.Cells=plan;Changed();Status("已调整尺寸  ·  Ctrl + Z 撤销");
         }
         void DrawTray(){
             if(tray!=null)desk.Children.Remove(tray);
             var toggle=Button(Row(Icon(folded?0xe710:0xe70d,13),M(T(folded?"添加小组件":"收起组件库",13,White,true),6)),
                 ()=>{folded=!folded;DrawTray();},126,32,"#26FFFFFF",16);
-            statusText=T(status,12,"#BBC0C8");
+            gallerySearch=null;statusText=T(status,12,"#BBC0C8");
             if(folded)tray=GlassBar(Row(toggle,M(statusText,15,0,8)),7);
             else{
                 var search=Size(new TextBox{Text=query,Foreground=Brushes.White,Background=Brushes.Transparent,
                     BorderThickness=new Thickness(0),FontSize=13,VerticalContentAlignment=VerticalAlignment.Center,
                     CaretBrush=Brushes.White,ToolTip="搜索小组件"},125,30);
-                var field=new Grid();field.Children.Add(search);
+                gallerySearch=search;var field=new Grid();field.Children.Add(search);
                 var placeholder=T("搜索小组件",12,Muted);placeholder.IsHitTestVisible=false;
                 placeholder.Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;
                 field.Children.Add(placeholder);
@@ -203,7 +239,9 @@ partial class Probe {
                 side.VerticalAlignment=VerticalAlignment.Top;
                 trayRule=Size(Box(null,Line,0),1,TrayHeight()+39);
                 var row1=Row(side,M(trayRule,18,0,13),main);
-                var foot=Ends(Row(T("点按添加，或拖到对应的边缘区域",13,White,true),M(statusText,20)),toggle);
+                var revert=Button(T("撤销布局",12),RestoreLayout,86,30,"#34465C",15,"撤销上次放置、移除、缩放或换网格");
+                revert.IsEnabled=undoLayout!=null;revert.Opacity=revert.IsEnabled?1:.4;
+                var foot=Ends(Row(T("点击添加，或拖到边缘网格",13,White,true),M(statusText,20)),Row(revert,M(toggle,8)));
                 tray=GlassBar(Col(row1,M(Size(Box(null,Line,0),double.NaN,1),0,12,0,12),foot),20,29);
                 Grip();
             }
@@ -312,7 +350,7 @@ partial class Probe {
         void BeginCard(int id,bool library,Point p){
             if(presetMenu!=null)desk.Children.Remove(presetMenu);
             ghost=null;proposal=null;prior=current;sourceKey=id;origin=p;changing=null;widgetId=library&&id>=6?FreeId(current,id):id;fromTray=library;moved=false;target=null;
-            dragging=true;editor.CaptureMouse();
+            editor.Focus();dragging=true;if(!editor.CaptureMouse())CancelDrag();
         }
         void MoveOnDesk(object sender,MouseEventArgs e){
             if(!dragging)return;
@@ -330,7 +368,7 @@ partial class Probe {
             if(changing==null && moved)PreviewDrop(p);
             dragging=false;editor.ReleaseMouseCapture();e.Handled=true;
             if(changing==null){
-                if(!moved&&fromTray&&!current.Items.Contains(widgetId)){Add(widgetId,LibrarySize(Kind(widgetId)));return;}
+                if(!moved&&fromTray){Add(widgetId,LibrarySize(Kind(widgetId)));return;}
                 if(moved){CommitDrop();return;}
                 BuildEditor();return;
             }
@@ -343,7 +381,7 @@ partial class Probe {
                 else{changing.Side=old.Side;changing.Start=old.Start;changing.Length=old.Length;changing.Depth=old.Depth;}
                 model.Selected=prior;
             }
-            dragging=false;editor.ReleaseMouseCapture();BuildEditor();
+            dragging=false;editor.ReleaseMouseCapture();BuildEditor();Status("已取消拖动");
         }
         Zone testPoint;
         static void ExportView(Window w,string name){

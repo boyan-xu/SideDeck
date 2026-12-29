@@ -1,5 +1,7 @@
 # SideDeck
 
+[MIT License](LICENSE) · 本项目采用 MIT 开源协议。
+
 A compact Windows widget panel that slides in from the screen edge.  
 SideDeck 是一款 Windows 深色边缘面板。可以划定触发区，拖放组件，调整网格和单格尺寸。
 
@@ -22,14 +24,36 @@ The binary keeps the prototype name. The controller and the WPF window run as se
 
 ![CPU and GPU rings on the SideDeck canvas, using sample values](docs/designer.png)
 
-### 从零制作 CPU 卡片
+默认 **1 : 1** 以当前区域点击添加、按设计尺寸放置为准。左上显示面板像素大小。改用其他格数、区域或手工拖到更远的格子，可能触发工作区适配。**放大编辑** 只放大视图。Ctrl + 滚轮切换，Ctrl + 0 回到实尺寸，空格或点 **预览** 查看无选框效果。方向键微调，Shift 加速，Ctrl + 点击多选，Ctrl + D 复制。保存后自动打开「我的组件」。
 
-1. 选 **1 × 1**，在左侧点 **CPU 占用**。点击下方 **圆环**，再点 **文字**。两个图层都出现在画布中间。
-2. 把左侧 **CPU 占用** 拖到文字后的 **＋ 数据** 框。点文字框的边角拖动缩放。点图层名称能选中被遮挡的内容。
-3. 选中圆环，拖动滑杆改变弧度、起点、粗细。用右侧 **＋** 多选，点 **组合** 一起移动和缩放。点眼睛隐藏编辑标记，再点一次返回。
-4. 点 **保存到组件库**。打开 **我的组件**，把卡片拖到边缘区域，再点 **完成**。保存本身不改变布局。点卡片的铅笔可以重编，同一组件的所有实例一起更新。
+在布局编辑器用 Ctrl + F 搜索，Esc 先清空搜索。点 **撤销布局** 或按 Ctrl + Z 可撤销最近一次添加、移除、移动、改尺寸或切换网格，关闭布局编辑器后失效。在面板详情或添加页按 Esc 返回，待处理浮窗中按 Esc 先停听写，再隐藏。选择选项后可点「恢复输入」找回输入草稿，草稿只在当前进程内保留。
 
-点画布空白处或右侧 **画布** 可选背景色、双环、额度或趋势预设。预设会替换当前草稿，可撤销。快捷键支持 Ctrl+Z、Ctrl+Y、Ctrl+S、Delete 和 Esc。旧版模板通过 **代码** 或搜索 **写代码** 打开，原文件仍可用。
+### 设计参考
+
+- [Widgetsmith FAQ](https://widgetsmith.app/widgetsmith-faq) 将样式选择、外观和主屏放置分开。SideDeck 保存定义，用户选择放置区域。
+- [KWGT 尺寸指南](https://docs.kustom.rocks/docs/faq/faq_kwgt/) 区分外部格子和内部图层比例。SideDeck 根据最终区域预估大小，放大编辑不改图层数据。
+- [Widgy 功能与版本记录](https://apps.apple.com/gb/app/widgy-widgets-home-lock-watch/id1524540481) 介绍图层、数据源、尺寸变量和撤销。SideDeck 用点击选层、拖动调整、拖入绑定和键盘微调配合桌面操作。这些参考来自公开文档，未在手机上实测。
+- [SimHub Dash Studio 操作演示](https://github.com/SHWotever/SimHub/wiki/Dash-Studio---Creation-Tutorial) 先放进度条，再从属性中选择数值。SideDeck 将选择器放在元素的数值上，点击读数就能换数据。
+- [AIDA64 SensorPanel 图文手册](https://www.aida64.com/user-manual/sensorpanel/designing-new-panel) 将数据和外观参数分开。SideDeck 使用示例读数、滑杆和色块，常用操作可以全程用鼠标完成。
+
+- [Grafana Canvas](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/canvas/) 介绍编辑数值、对齐线和图层右键菜单。SideDeck 拖动时可吸附到卡片中心或其他元素边缘。
+- [Elgato Stream Deck](https://help.elgato.com/hc/en-us/articles/33589587352337-Elgato-Stream-Deck-Download-and-use-Plugins) 以拖放到格子和编辑选中项为主。SideDeck 在已放置的自定义卡片上提供铅笔入口。
+
+### 鼠标对齐
+
+拖动已有元素、从下方拖入新元素或拖白点改大小时，靠近其他图层的边缘或中心会自动吸附。橙色虚线标出对齐位置，横竖可以同时出现。松开鼠标保留位置，继续拖远即可脱离，按 Esc 取消。虚线只在拖动时出现，不会保存到卡片。对齐以图层选框为准。
+
+### 只用鼠标做一张 GPU 仪表卡
+
+1. 选 **1 × 1**，点下方的 **圆环**。卡片里会同时出现圆环和百分比。
+2. 点环中的数字，在右边移到 **GPU 占用** 上试看，点击后生效。只有适用于当前元素的数据会出现在列表里。点 **隐藏数字** 可以只显示圆环。
+3. 拖动圆环或边框白点调整位置和大小，点色块改颜色。点 **居中** 对齐。要放独立读数，可点空卡上的 **＋** 或选下方 **数值**。在右侧图层列表点名称可以选中被遮挡的元素，点 **＋** 多选后一起移动或组合。
+4. 点 **更换样式** 可以保留同一个读数切换图形。点 **预览** 隐藏选框。
+5. 新卡可点 **保存并添加到面板**，再点 **完成**。也可以只点 **保存到组件库**，之后从「我的组件」拖到边缘网格。要重编，在布局编辑器点已放置卡片右上角的铅笔。保存会更新同一设计的所有实例。
+
+点空白处或右侧 **画布** 可选背景色和模板。模板会替换当前草稿，可撤销。旧版模板通过 **代码** 或搜索 **写代码** 打开。自定义文字可以用键盘输入，默认名称可直接保存。
+
+![Select a live reading for the gauge](docs/data.png)
 
 ![Wide quota widget example](docs/quota.png)
 

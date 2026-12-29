@@ -25,7 +25,7 @@ partial class Probe {
             public string Kind,Text="",Color=Palette[0],Group="";
             public Datum Data;
             public int Face,Font=22,Weight=7,Angle=360,Start=-90,Count=12;
-            public bool Bold=true,Italic;
+            public bool Bold=true,Italic,CenterValue;
             // Coordinates are thousandths of the design area. Group transforms keep the original rectangles.
             public Rect Area;
             public bool IsText {get{return Kind=="number"||Kind=="text";}}
@@ -37,6 +37,7 @@ partial class Probe {
                 var e=new XElement("part",new XAttribute("type",Kind),new XAttribute("color",Color));
                 Action<string,double> add=(key,v)=>e.SetAttributeValue(key,(int)Math.Round(v));
                 add("x",Area.Left);add("y",Area.Top);add("w",Area.Width);add("h",Area.Height);
+                if(CenterValue)e.SetAttributeValue("value",1);
                 if(Group!="")e.SetAttributeValue("group",Group);
                 if(Data!=null)e.SetAttributeValue("field",Data.Key);
                 if(IsText){
@@ -50,7 +51,7 @@ partial class Probe {
             }
             public static Part Load(XElement e){
                 Recipe.Check(e.Name=="part"&&!e.Nodes().Any(),e,"图层格式错误");
-                Recipe.Attributes(e,"type","color","x","y","w","h","group","field","text","face","font","bold","italic","weight","angle","start","count");
+                Recipe.Attributes(e,"type","color","x","y","w","h","group","field","text","face","font","bold","italic","weight","angle","start","count","value");
                 var p=new Part{Kind=(string)e.Attribute("type"),Color=(string)e.Attribute("color")??Palette[0],
                     Text=(string)e.Attribute("text")??"",Group=(string)e.Attribute("group")??""};
                 Recipe.Check(Shapes.Contains(p.Kind)&&p.Text.Length<=60&&!p.Text.Any(char.IsControl),e,"图形或文字无效");
@@ -65,6 +66,8 @@ partial class Probe {
                 };
                 int x=get("x",0,980,-1),y=get("y",0,980,-1);
                 p.Area=new Rect(x,y,get("w",20,1000-x,-1),get("h",20,1000-y,-1));
+                p.CenterValue=get("value",0,1,0)==1;
+                Recipe.Check(!p.CenterValue||p.Arc,e,"中心数值仅适用于仪表");
                 p.Face=get("face",0,Faces.Length-1,0);p.Font=get("font",6,96,22);
                 p.Bold=get("bold",0,1,1)==1;p.Italic=get("italic",0,1,0)==1;
                 p.Weight=get("weight",1,32,7);p.Angle=get("angle",15,360,360);p.Start=get("start",-180,180,-90);
@@ -190,7 +193,11 @@ partial class Probe {
                         dc.DrawRoundedRectangle(ink,null,cell,round,round);dc.Pop();
                     }
                 }
-                if(missing)Caption(dc,p,b,"—",B(White),12);
+                if(p.Arc&&p.CenterValue){
+                    bool half=p.Angle==180&&p.Start==180;
+                    Rect middle=half?new Rect(x+.22*w,y+.36*h,w*.56,h*.53):new Rect(x+w*.21,y+h*.34,w*.58,h*.32);
+                    Caption(dc,p,middle,missing?"—":p.Data.Show(Source),B(White),Math.Min(half?h*.42:min*.24,38));
+                }else if(missing)Caption(dc,p,b,"—",B(White),12);
             }
             protected override void OnRender(DrawingContext dc){
                 var d=Model;

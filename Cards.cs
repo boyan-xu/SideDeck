@@ -260,6 +260,24 @@ partial class Probe {
         }
         void ClearTime(){liveTiles.Clear();chatHost=null;hands=null;timeLabel=dateLabel=timerLabel=timerAction=null;}
         int detailId=-1;
+        // Round each outside edge once in physical pixels, before positioning.
+        double PixelScale(double side,double factor){
+            return Math.Max(1,Math.Round(side*factor*scale))/(side*scale);
+        }
+        static double PanelScale(double w,double h,double limit){
+            var area=SystemParameters.WorkArea;
+            return Math.Min(limit,Math.Min((area.Width-36)/w,(area.Height-98)/h));
+        }
+        // Predict click-to-add without writing to the active layout.
+        double DesignScale(int size,out bool fits){
+            var map=Local(current);
+            var slot=PlanAdd(map,size);
+            fits=slot!=null&&map.Count<256;
+            if(fits)map[-1]=slot;
+            int w=Math.Max(SpanX(current,map),size==0?1:2);
+            int h=Math.Max(SpanY(current,map),size==2?2:1);
+            return PanelScale(w*Pitch-Gap,h*Pitch-Gap,BlockScale);
+        }
         void BuildPanel(){
             ClearTime();
             FrameworkElement body;
@@ -277,6 +295,11 @@ partial class Probe {
                     var c=current.Cells[id];
                     var tile=DashTile(id,c.Size);
                     tile=WithActivation(tile,Kind(id));
+                    if(Custom(Kind(id))&&tile is Border&&((Border)tile).Child is Art){
+                        double f=PanelScale(board.Width,board.Height,BlockScale);
+                        tile.RenderTransformOrigin=new Point();
+                        tile.RenderTransform=new ScaleTransform(PixelScale(tile.Width,f)/f,PixelScale(tile.Height,f)/f);
+                    }
                     At(board,tile,(c.X-left)*Pitch,(c.Y-top)*Pitch);
                 }
                 body=board;
@@ -288,9 +311,10 @@ partial class Probe {
                 Circle(0xe711,HidePanel,"收起浮窗",36));
             footer.HorizontalAlignment=HorizontalAlignment.Center;
             body.Measure(new Size(body.Width,double.PositiveInfinity));
-            double factor=Math.Min(detailId<0&&!showingPicker&&current.Items.Count>0?BlockScale:1,Math.Min((SystemParameters.WorkArea.Width-36)/body.Width,
-                (SystemParameters.WorkArea.Height-98)/body.DesiredSize.Height));
+            double factor=PanelScale(body.Width,body.DesiredSize.Height,
+                detailId<0&&!showingPicker&&current.Items.Count>0?BlockScale:1);
             var view=Fit(body,body.Width*factor,body.DesiredSize.Height*factor);
+            view.UseLayoutRounding=false;
             if(current.Side%2==0)view.HorizontalAlignment=current.Side==0?HorizontalAlignment.Left:HorizontalAlignment.Right;
             panel.Width=Math.Max(224,view.Width)+20;panel.Height=view.Height+70;
             panel.Background=null;

@@ -14,10 +14,10 @@ partial class Probe {
     partial class Studio {
         // Never persist a reply or attach a draft to a different question.
         sealed class ReplyDraft {
-            public string[] Answers;
+            public string[] Answers,Typed;
             public ChatSource.Request Original;
             public ReplyDraft(ChatSource.Request form){
-                Original=form;Answers=Enumerable.Repeat("",form.Questions.Count).ToArray();
+                Original=form;Answers=Enumerable.Repeat("",form.Questions.Count).ToArray();Typed=(string[])Answers.Clone();
             }
             public bool Complete {get{return Answers.All(a=>!string.IsNullOrWhiteSpace(a));}}
             public string ForClipboard(){
@@ -142,7 +142,7 @@ partial class Probe {
                 int n=i;var q=form.Questions[n];
                 body.Children.Add(M(Paragraph(q.Text,14,White),0,8,0,5));
                 var buttons=new List<Border>();var marks=new List<TextBlock>();
-                TextBox input=null;bool changing=false;
+                TextBox input=null;bool changing=false;var recover=T("恢复输入",12,"#86F5CB");
                 Action update=()=>{
                     for(int j=0;j<buttons.Count;j++){
                         bool chosen=q.Options[j]==state.Answers[n]&&(input==null||input.Text=="");
@@ -150,6 +150,7 @@ partial class Probe {
                         buttons[j].BorderBrush=B(chosen?"#69DEBA":"#15FFFFFF");
                         marks[j].Text=chosen?"✓":"○";marks[j].Foreground=B(chosen?"#86F5CB":Muted);
                     }
+                    recover.Visibility=state.Typed[n]!=""&&state.Typed[n]!=state.Answers[n]?Visibility.Visible:Visibility.Collapsed;
                     refresh();
                 };
                 for(int j=0;j<q.Options.Length;j++){
@@ -179,7 +180,7 @@ partial class Probe {
                     hint.Visibility=input.Text==""?Visibility.Visible:Visibility.Hidden;
                     input.TextChanged+=(o,e)=>{
                         hint.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Hidden;
-                        if(!changing){state.Answers[n]=input.Text;update();}
+                        if(!changing){state.Typed[n]=state.Answers[n]=input.Text;update();}
                     };
                     input.PreviewKeyDown+=(o,e)=>{
                         if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;send();}
@@ -188,9 +189,10 @@ partial class Probe {
                     var voice=T("语音",12,White,true);
                     var keyboard=Button(Row(Icon(0xe765,14),M(T("键盘",12),6)),()=>{
                         EndVoice();notice.Activate();Keyboard.Focus(input);input.CaretIndex=input.Text.Length;
-                    },83,29,"#29394B",13,"键盘输入 · Ctrl + Enter 提交");
+                    },83,29,"#29394B",13,"键盘输入 · Ctrl + Enter 执行下方操作");
                     var mic=Button(Row(Icon(0xe720,14),M(voice,6)),()=>Voice(input,voice,report),83,29,"#29534B",13,"使用本机语音识别，不自动发送");
-                    var controls=Row(keyboard,M(mic,7));controls.IsEnabled=!sent;
+                    Tap(recover,()=>{EndVoice();input.Text=state.Typed[n];input.Focus();input.CaretIndex=input.Text.Length;});
+                    var controls=Row(keyboard,M(mic,7),M(recover,12));controls.IsEnabled=!sent;
                     body.Children.Add(M(Box(Col(textArea,M(controls,2,6)),"#AD0C141D",15,10,"#37FFFFFF"),0,9));
                 }
                 update();

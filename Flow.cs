@@ -81,10 +81,10 @@ partial class Probe {
         static int SpanX(Zone z,Dictionary<int,Cell> data){return Math.Max(Math.Max(z.Across,1),data.Values.Select(c=>c.X+c.W).DefaultIfEmpty().Max());}
         static int SpanY(Zone z,Dictionary<int,Cell> data){return Math.Max(Math.Max(z.Down,1),data.Values.Select(c=>c.Y+c.H).DefaultIfEmpty().Max());}
         void Preset(int w,int h){
-            if(w==0){current.Across=current.Down=0;current.Cells=Local(current);Changed();return;}
+            if(w==0){RememberLayout(current);current.Across=current.Down=0;current.Cells=Local(current);Changed();return;}
             var plan=Pack(current.Cells,w,h);
             if(plan==null){Status("现有组件放不下，请选更大的网格");return;}
-            current.Across=w;current.Down=h;current.Cells=plan;
+            RememberLayout(current);current.Across=w;current.Down=h;current.Cells=plan;
             UpdateCapacity();Changed();
         }
         void ShowPresets(){
@@ -239,7 +239,7 @@ partial class Probe {
                 Sides[current.Side]+" "+current.Id+"   ·   第 "+(x+1)+" 列，第 "+(y+1)+" 行   ·   Esc 取消";
         }
         void CommitDrop(){
-            if(target==null||proposal==null){model.Selected=prior;BuildEditor();return;}
+            if(target==null||proposal==null){model.Selected=prior;BuildEditor();Status("未放置，已保留原布局");return;}
             var positions=new Dictionary<int,Point>();
             for(int i=0;i<current.Items.Count;i++){
                 var item=(FrameworkElement)board.Children[i];
@@ -247,10 +247,11 @@ partial class Probe {
                 positions[current.Items[i]]=new Point(Canvas.GetLeft(item)+(shift==null?0:shift.X),Canvas.GetTop(item)+(shift==null?0:shift.Y));
             }
             positions[widgetId]=new Point(Canvas.GetLeft(ghost),Canvas.GetTop(ghost));
+            RememberLayout(prior,current);
             if(moveAcross){prior.Items.Remove(sourceKey);prior.Cells.Remove(sourceKey);}
             if(!current.Items.Contains(widgetId))current.Items.Add(widgetId);
             current.Cells=proposal;if(current.Across==0)current.Cells=Local(current);
-            UpdateCapacity();Changed();
+            UpdateCapacity();Changed();Status("已放置 "+Label(Kind(widgetId))+"  ·  Ctrl + Z 撤销");
             for(int i=0;i<current.Items.Count;i++){
                 var item=(FrameworkElement)board.Children[i];
                 Point start=positions[current.Items[i]];

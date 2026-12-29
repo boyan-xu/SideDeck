@@ -56,8 +56,7 @@ partial class Probe {
             Canvas.SetLeft(x,left);Canvas.SetTop(x,top);can.Children.Add(x);
         }
         static void Tap(FrameworkElement el,Action run) {
-            el.Cursor=Cursors.Hand;
-            el.MouseLeftButtonUp+=(o,e)=>{if(!e.Handled && el.IsMouseOver){e.Handled=true;run();}};
+            PickOnClick(el,run);
         }
         static Border Button(FrameworkElement content,Action run,double width,double height,string color="#23FFFFFF",double radius=10,string tip=null){
             content.HorizontalAlignment=HorizontalAlignment.Center;content.VerticalAlignment=VerticalAlignment.Center;
@@ -151,8 +150,12 @@ partial class Probe {
             source.AddHook(StripMessage);source.AddHook(WheelMessage);
             editor.Closing+=(o,e)=>{if(!closing){e.Cancel=true;CloseEditor();}};
             panel.Closing+=(o,e)=>{if(!closing){e.Cancel=true;HidePanel();}};
-            editor.PreviewKeyDown+=(o,e)=>{if(authorLayer!=null){AuthorKey(e);return;}if(e.Key==Key.Escape)CloseEditor();};
-            panel.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape)HidePanel();};
+            editor.PreviewKeyDown+=(o,e)=>DeskKey(e);
+            panel.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape){
+                e.Handled=true;
+                if(detailId>=0||showingPicker){detailId=-1;showingPicker=false;BuildPanel();}
+                else HidePanel();
+            }};
             saver.Interval=TimeSpan.FromMilliseconds(250);
             saver.Tick+=(o,e)=>Save();
             SetupDesk();
@@ -264,11 +267,7 @@ partial class Probe {
             if(!testing)UpdateNotice();
             if(editor.IsVisible)BuildEditor();else BuildPanel();
         }
-        void Add(int key,int requested=-1){
-            int kind=Kind(key),id=kind>=6?FreeId(current,kind):kind;
-            if(current.Items.Contains(id))return;
-            int size=requested<0?PreferredSize(kind):requested;
-            var map=Local(current);
+        Cell PlanAdd(Dictionary<int,Cell> map,int size){
             int w=SpanX(current,map),h=SpanY(current,map);
             var wanted=new Cell(0,0,size);
             var place=NearestFree(map,wanted,w,h);
@@ -279,18 +278,28 @@ partial class Probe {
                 if(place==null&&h+wanted.H<=rows)place=NearestFree(map,wanted,w,h+wanted.H);
                 if(place==null)place=NearestFree(map,wanted,cols,rows);
             }
+            return place;
+        }
+        void Add(int key,int requested=-1){
+            int kind=Kind(key),id=kind>=6?FreeId(current,kind):kind;
+            if(current.Items.Contains(id)){Status("已在当前区域，可拖动重新定位");return;}
+            int size=requested<0?PreferredSize(kind):requested;
+            var map=Local(current);
+            var place=PlanAdd(map,size);
             if(place==null||map.Count>=256){
                 if(showingPicker&&pickerMessage!=null){pickerMessage.Text="放不下，请换尺寸或调整网格";pickerMessage.Foreground=B("#FFBD72");}
                 Status("没有空位，请调整网格或更换尺寸");return;
             }
+            if(editor.IsVisible)RememberLayout(current);
             current.Items.Add(id);map[id]=place;current.Cells=map;
             UpdateCapacity();
-            showingPicker=false;Changed();
+            showingPicker=false;Changed();Status("已添加 "+Label(kind)+"  ·  "+Formats[size]);
         }
         void Remove(int id) {
+            if(editor.IsVisible)RememberLayout(current);
             detailId=-1;current.Items.Remove(id);current.Cells.Remove(id);
             if(id==0)expandedNotice=false;
-            Changed();
+            Changed();Status("已从当前区域移除 "+Label(Kind(id)));
         }
     }
 }

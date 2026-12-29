@@ -142,13 +142,20 @@ partial class Probe {
             toolbar.IsEnabled=tray.IsEnabled=board.IsEnabled=rim.IsEnabled=true;
             editor.Focus();
         }
-        void CommitAuthor(){
+        void CommitAuthor(){SaveDesign(false);}
+        void SaveDesign(bool place){
+            if(saveButton==null||!saveButton.IsEnabled)return;
             if(designer!=null&&!designer.Prepare())return;
             if(draft==null)return;
-            try{SaveRecipe(authorId,draft);}
+            int id;
+            try{id=SaveRecipe(authorId,draft);}
             catch(Exception ex){feedback.Text="保存失败 · "+ex.Message;feedback.Foreground=B("#FFA78D");return;}
-            librarySize=authorSize;query="";EndAuthor();
-            Status("已保存到组件库");BuildEditor();
+            librarySize=authorSize;query="自定义";folded=false;EndAuthor();
+            Status("已保存到组件库");
+            if(place){
+                Add(id,authorSize);
+                if(!current.Items.Contains(id)){Status("已保存到组件库，当前网格没有空位");BuildEditor();}
+            }else BuildEditor();
         }
         Border ExampleButton(string title,string source){
             return Button(T(title,12),()=>{code.SelectAll();code.SelectedText=source;code.CaretIndex=0;code.Focus();},65,27,"#21FFFFFF",14,"套用模板 · Ctrl + Z 撤销");

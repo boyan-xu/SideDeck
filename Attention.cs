@@ -116,16 +116,22 @@ partial class Probe {
             var pending=chat.Tasks.Where(t=>t.Waiting).OrderByDescending(t=>t.InputAt>t.ApprovalAt?t.InputAt:t.ApprovalAt).ToArray();
             if(pending.Length==0)return;
             var list=pending.SelectMany(t=>new[]{true,false}.Where(a=>a?Matches(t,25):Matches(t,26)).Select(a=>new{Job=t,Approval=a})).ToArray();
-            EndVoice();var selected=list[noticePage%list.Length];
+            if(list.Length==0)return;
+            noticePage%=list.Length;
+            EndVoice();var selected=list[noticePage];
             var job=selected.Job;
             if(notice==null){
                 notice=Glass("Codex · 待处理",true);notice.Width=338;notice.Height=115;
+                notice.PreviewKeyDown+=(o,e)=>{
+                    if(e.Key==Key.Escape){e.Handled=true;if(speechDone!=null)EndVoice();else notice.Hide();}
+                };
                 notice.IsVisibleChanged+=(o,e)=>{if(!notice.IsVisible)EndVoice();};
                 notice.Closing+=(o,e)=>{if(!closing){e.Cancel=true;notice.Hide();}};
             }
             var close=Circle(0xe711,()=>notice.Hide(),"隐藏提醒",23);
             var tools=Row();
             if(list.Length>1){
+                tools.Children.Add(M(Circle(0xe76b,()=>{if(review!=null){review.Dispose();review=null;}noticePage=(noticePage+list.Length-1)%list.Length;ShowRequests();},"上一项",23),0,0,6));
                 tools.Children.Add(M(T((noticePage+1)+" / "+list.Length,11,Muted),0,0,7));
                 tools.Children.Add(M(Circle(0xe76c,()=>{if(review!=null){review.Dispose();review=null;}noticePage=(noticePage+1)%list.Length;ShowRequests();},"下一项",23),0,0,8));
             }
@@ -211,26 +217,29 @@ partial class Probe {
             if(testing)testLaunch=id;else ActivateApp(id);
         }
         FrameworkElement WithActivation(FrameworkElement tile,int id){
-            if(Custom(id)){Hover(tile);tile.ToolTip=Label(id);return tile;}
+            if(Custom(id)){tile.ToolTip=Label(id);return tile;}
             bool detail=id==0||id==2||id>=6;
             var cover=Box(tile,"Transparent",0);Hover(cover);
             if(detail)tile.IsHitTestVisible=false;
             cover.ToolTip=Names[id]+(detail?" · 单击详情":"")+" · 双击打开"+(IsChat(id)?" ChatGPT / Codex":id>=10?"任务管理器":"应用");
             if(detail)cover.Cursor=Cursors.Hand;
-            bool pressed=false;
+            bool pressed=false;Point origin=new Point();
+            cover.MouseLeave+=(o,e)=>pressed=false;
             cover.PreviewMouseLeftButtonDown+=(o,e)=>{
                 pressed=false;
                 CardPress(id,e.ClickCount);
                 if(e.ClickCount==2)e.Handled=true;
-                else if(detail&&e.ClickCount==1)pressed=true;
+                else if(detail&&e.ClickCount==1){pressed=true;origin=e.GetPosition(cover);}
             };
             cover.MouseLeftButtonUp+=(o,e)=>{
                 if(!pressed||e.Handled)return;
                 pressed=false;e.Handled=true;
+                if((origin-e.GetPosition(cover)).Length>5)return;
+                int ticket=generation;
                 singleClick=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime)};
                 singleClick.Tick+=(s,t)=>{
                     ((DispatcherTimer)s).Stop();
-                    if(cover.IsVisible&&panel.IsVisible&&!inMotion){
+                    if(ticket==generation&&cover.IsVisible&&panel.IsVisible&&!inMotion){
                         if((id==32||id==25||id==26||id==6||id==52)&&chat.Tasks.Any(wait=>wait.Waiting)&&notice!=null){ShowRequests();return;}
                         detailId=id;BuildPanel();
                     }

@@ -77,7 +77,7 @@ partial class Probe {
         }
         // The enlarged picker can put a card directly under the old + button.
         // Ignore the release that opened it and the second half of a double-click.
-        static void PickOnClick(Border tile,Action choose){
+        static void PickOnClick(FrameworkElement tile,Action choose){
             bool pressed=false;
             tile.Cursor=Cursors.Hand;
             tile.MouseLeftButtonDown+=(o,e)=>{
@@ -147,7 +147,10 @@ partial class Probe {
                         At(stamp,pencil,-4,-5);
                     }
                     pick.Cursor=Cursors.Hand;
-                    pick.MouseLeftButtonDown+=(o,e)=>{e.Handled=true;BeginCard(id,true,e.GetPosition(desk));};
+                    pick.MouseLeftButtonDown+=(o,e)=>{
+                        e.Handled=true;
+                        if(e.ClickCount==1)BeginCard(id,true,e.GetPosition(desk));
+                    };
                 }
                 pick.MouseEnter+=(o,e)=>label.Foreground=B("#7EBFFF");
                 pick.MouseLeave+=(o,e)=>label.Foreground=B("#E2E3E6");

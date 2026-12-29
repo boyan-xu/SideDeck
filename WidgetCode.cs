@@ -142,11 +142,18 @@ partial class Probe {
                 default:return Speed(s.Up);
             }
         }
+        static void VisualCard(Border box,Art art){
+            box.UseLayoutRounding=false;
+            box.Background=B(art.Model.Paper);box.BorderBrush=B("#22FFFFFF");
+            box.BorderThickness=new Thickness(1);
+            box.CornerRadius=new CornerRadius(18);
+            art.IsHitTestVisible=false;
+            box.Child=art;
+        }
         void PaintRecipe(Border box,Recipe r,Sample sample){
             if(r==null){box.Child=M(T("缺少组件",12,Muted),12);return;}
             if(r.Board!=null){
-                box.Background=B(r.Board.Paper);box.BorderBrush=B("#22FFFFFF");
-                box.Child=new Art{Model=r.Board,Source=this,IsHitTestVisible=false};
+                VisualCard(box,new Art{Model=r.Board,Source=this});
                 return;
             }
             var now=DateTime.Now;
